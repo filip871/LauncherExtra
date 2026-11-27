@@ -28,4 +28,6 @@ engines/**/target/
 
 # Large release artifacts hosted separately
 website/*.zip
+website/*.exe
+website/*.blockmap
 website/minecraft_server*.jar

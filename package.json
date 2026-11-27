@@ -11,7 +11,7 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.json",
     "test:core": "tsx scripts/test-core.ts",
-    "dist": "electron-vite build && electron-builder --win portable"
+    "dist": "electron-vite build && electron-builder --win"
   },
   "dependencies": {
     "adm-zip": "^0.5.16"
@@ -43,7 +43,8 @@
     ],
     "win": {
       "target": [
-        "portable"
+        "portable",
+        "nsis"
       ],
       "icon": "build/icon.ico",
       "signAndEditExecutable": false
@@ -52,6 +53,9 @@
       "artifactName": "ExtraLauncher-${version}.exe"
     },
     "nsis": {
+      "artifactName": "ExtraLauncher-${version}-setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     }
