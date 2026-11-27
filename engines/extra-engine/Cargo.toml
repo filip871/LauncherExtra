@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/protocol",
+  "crates/auth",
+  "crates/world",
+  "crates/physics",
+  "crates/render",
+  "crates/audio",
+  "crates/launcher_bridge",
+  "."
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+bytes = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[package]
+name = "extra-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tokio.workspace = true
+extra-protocol = { path = "crates/protocol" }
+extra-auth = { path = "crates/auth" }
+extra-world = { path = "crates/world" }
+extra-physics = { path = "crates/physics" }
+extra-render = { path = "crates/render" }
+extra-audio = { path = "crates/audio" }
+extra-launcher-bridge = { path = "crates/launcher_bridge" }

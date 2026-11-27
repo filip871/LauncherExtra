@@ -1,0 +1,10 @@
+[package]
+name = "extra-physics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+extra-world = { path = "../world" }

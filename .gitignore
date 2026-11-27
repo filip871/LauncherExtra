@@ -1,0 +1,31 @@
+# Dependencies / build
+node_modules/
+out/
+dist/
+app/
+.npm-cache/
+.cache/
+
+# Local runtime data / secrets
+data/
+.test/
+config.json
+*.env
+*.env.*
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Rust engine build
+engines/**/target/
+
+# Large release artifacts hosted separately
+website/*.zip
+website/minecraft_server*.jar

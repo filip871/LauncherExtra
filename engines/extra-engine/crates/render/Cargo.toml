@@ -1,0 +1,15 @@
+[package]
+name = "extra-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tracing.workspace = true
+wgpu = "0.20"
+winit = "0.30"
+pollster = "0.3"
+glam = "0.28"
+bytemuck = { version = "1", features = ["derive"] }
+extra-world = { path = "../world" }
