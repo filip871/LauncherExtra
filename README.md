@@ -2,7 +2,7 @@
 
 > Od twórcy **ExtraLandia** • Producent kanału YouTube: **SBM ZIEMNIUG**  
 > IP serwera Minecraft: **mc.extralandia.pl**  
-> Wersja: **1.2.3** | Windows | Electron + React + TypeScript
+> Wersja: **1.2.4** | Windows | Electron + React + TypeScript
 
 Własny launcher Minecraft na Windows (Electron + React + TypeScript).
 Obsługuje **konta offline (non-premium)** oraz **konta Microsoft (premium)**, a listę wersji pobiera
@@ -21,8 +21,9 @@ z oficjalnego manifestu Mojang — od **1.21 do 26.3** (i nowszych, gdy się poj
 - Osobna instancja gry na wersję: `data/instances/<wersja>` (światy, mody, opcje).
 - **Status serwera `mc.extralandia.pl`** — MOTD, liczba graczy, wersja, ping i ikona, odświeżane automatycznie; przycisk **Dołącz** uruchamia grę i wchodzi na serwer.
 - **Skiny** — 8 gotowych skinów ExtraLauncher, 18 oficjalnych skinów Mojang (Steve, Alex, Ari, Efe, Kai, Makena, Noor, Sunny, Zuri — wide/slim), własny plik PNG 64×64, podgląd postaci i wybór per konto. Na Fabric/Quilt launcher sam instaluje CustomSkinLoader i aplikuje skin przy starcie.
+- **Optymalizacja FPS** — przycisk „Mody FPS” w zakładce Modyfikacje (Fabric/Quilt) instaluje popularne mody wydajnościowe (Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix, jeśli dostępne). W Ustawieniach można włączyć optymalizację JVM (G1GC).
 - Konsola logów, pasek postępu, anulowanie pobierania, wybór RAM.
-- Portable `.exe` (electron-builder).
+- Portable `.exe` i instalator NSIS (electron-builder).
 
 ## Wymagania
 
@@ -49,14 +50,15 @@ albo zbuduj portable exe:
 
 ```powershell
 npm run dist
-# wynik: dist\ExtraLauncher-1.2.3.exe
+# wynik: dist\ExtraLauncher-1.2.4.exe
 ```
 
 ## Uruchamianie na pulpicie
 
 - `Uruchom-ExtraLauncher.bat` — szybki start ze źródeł (wymaga Node.js).
 - `app\ExtraLauncher.exe` — zainstalowana kopia launchera; **skrót ExtraLauncher na pulpicie** prowadzi tutaj.
-- `dist\ExtraLauncher-1.2.3.exe` — portable exe (jeden plik, nie wymaga Node.js).
+- `dist\ExtraLauncher-1.2.4.exe` — portable exe (jeden plik, nie wymaga Node.js).
+- `dist\ExtraLauncher-1.2.4-setup.exe` — instalator NSIS.
 
 ## Konta
 
@@ -99,8 +101,8 @@ Nie jest wysyłany nigdzie poza serwery Microsoft/Mojang.
 
 ```json
 {
-  "version": "1.2.3",
-  "url": "ExtraLauncher-1.2.3-win64-portable.zip",
+  "version": "1.2.4",
+  "url": "ExtraLauncher-1.2.4-win64-portable.zip",
   "notes": "Opis zmian"
 }
 ```

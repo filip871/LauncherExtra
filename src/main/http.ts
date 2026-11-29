@@ -5,7 +5,7 @@ import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-export const USER_AGENT = 'ExtraLauncher/1.2.3'
+export const USER_AGENT = 'ExtraLauncher/1.2.4'
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {

@@ -19,6 +19,7 @@ export function SettingsModal({ state, onClose, onState }: SettingsModalProps): 
   const [javaPath, setJavaPath] = useState(state.settings.javaPath)
   const [clientId, setClientId] = useState(state.settings.msClientId)
   const [updateUrl, setUpdateUrl] = useState(state.settings.updateUrl ?? '')
+  const [optimizeJvm, setOptimizeJvm] = useState(state.settings.optimizeJvm !== false)
   const [java, setJava] = useState<JavaInfo[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -45,7 +46,13 @@ export function SettingsModal({ state, onClose, onState }: SettingsModalProps): 
     setErr(null)
     try {
       onState(
-        await window.api.saveSettings({ memoryMb: memory, javaPath, msClientId: clientId, updateUrl })
+        await window.api.saveSettings({
+          memoryMb: memory,
+          javaPath,
+          msClientId: clientId,
+          updateUrl,
+          optimizeJvm
+        })
       )
       onClose()
     } catch (error) {
@@ -112,6 +119,14 @@ export function SettingsModal({ state, onClose, onState }: SettingsModalProps): 
           Zalecane 4 GB dla 1.21–26.3. Więcej pamięci = szybsze ładowanie, ale zostaw co najmniej 4 GB dla
           systemu.
         </p>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={optimizeJvm}
+            onChange={(event) => setOptimizeJvm(event.target.checked)}
+          />
+          <span>Optymalizuj JVM (G1GC) dla większej liczby FPS</span>
+        </label>
       </section>
 
       <section className="modal-section">

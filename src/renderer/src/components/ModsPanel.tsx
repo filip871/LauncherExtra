@@ -30,6 +30,8 @@ export function ModsPanel({ versionId, loader }: Props): JSX.Element {
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [tab, setTab] = useState<'browse' | 'installed'>('browse')
+  const [perfBusy, setPerfBusy] = useState(false)
+  const [perfMsg, setPerfMsg] = useState<string | null>(null)
 
   const refreshInstalled = async (): Promise<void> => {
     try { setInstalled(await window.api.listInstalledMods(versionId)) } catch { /* ignore */ }
@@ -80,6 +82,26 @@ export function ModsPanel({ versionId, loader }: Props): JSX.Element {
     catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
   }
 
+  const installPerf = async (): Promise<void> => {
+    setPerfBusy(true)
+    setErr(null)
+    setPerfMsg(null)
+    try {
+      const res = await window.api.installPerformanceMods(versionId, loader)
+      const parts: string[] = []
+      if (res.installed.length) parts.push(`Zainstalowano: ${res.installed.join(', ')}`)
+      if (res.skipped.length) parts.push(`Pominięto: ${res.skipped.join(', ')}`)
+      if (res.errors.length) parts.push(`Błędy: ${res.errors.join('; ')}`)
+      setPerfMsg(parts.join(' • ') || 'Brak zmian.')
+      await refreshInstalled()
+      if (res.installed.length > 0) setTab('installed')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPerfBusy(false)
+    }
+  }
+
   return (
     <section className="panel mods-panel">
       <div className="mods-head">
@@ -88,6 +110,12 @@ export function ModsPanel({ versionId, loader }: Props): JSX.Element {
           <p className="muted small">Modrinth • {LOADER_LABELS[loader]} • {versionId}</p>
         </div>
         <div className="mods-head-actions">
+          {(loader === 'fabric' || loader === 'quilt') && (
+            <button className="btn small" disabled={perfBusy} onClick={() => void installPerf()} title="Instaluje Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix (jeśli dostępne)">
+              {perfBusy ? <span className="spinner" /> : <Icon name="download" size={14} />}
+              Mody FPS
+            </button>
+          )}
           <button className={`pill ${tab === 'browse' ? 'active' : ''}`} onClick={() => setTab('browse')}>Przeglądaj</button>
           <button className={`pill ${tab === 'installed' ? 'active' : ''}`} onClick={() => setTab('installed')}>Zainstalowane ({installed.length})</button>
           <button className="icon-btn small" onClick={() => void window.api.openFolder('mods', versionId)} title="Otwórz folder mods">
@@ -159,6 +187,7 @@ export function ModsPanel({ versionId, loader }: Props): JSX.Element {
         </div>
       )}
 
+      {perfMsg && <div className="skin-msg">{perfMsg}</div>}
       {err && <div className="inline-error">{err}</div>}
     </section>
   )

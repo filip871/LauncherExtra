@@ -11,6 +11,7 @@ import type {
   ModProject,
   ModVersion,
   MsCodeInfo,
+  PerformanceModsResult,
   ServerStatus,
   Settings,
   SkinState,
@@ -42,6 +43,7 @@ export interface LauncherApi {
   listInstalledMods(versionId: string): Promise<InstalledMod[]>
   toggleMod(versionId: string, fileName: string, enabled: boolean): Promise<void>
   removeMod(versionId: string, fileName: string): Promise<void>
+  installPerformanceMods(versionId: string, loader: ModLoader): Promise<PerformanceModsResult>
   cancelInstall(versionId: string): Promise<void>
   killGame(versionId: string): Promise<void>
   addOfflineAccount(name: string): Promise<AppState>

@@ -17,7 +17,7 @@ export interface LaunchAccount {
 }
 
 export const LAUNCHER_NAME = 'ExtraLauncher'
-export const LAUNCHER_VERSION = '1.2.3'
+export const LAUNCHER_VERSION = '1.2.4'
 
 export async function prepareLaunch(opts: {
   paths: LauncherPaths
@@ -110,6 +110,18 @@ export async function prepareLaunch(opts: {
     `-Xmx${settings.memoryMb}M`,
     `-Xms${Math.min(512, Math.max(256, Math.floor(settings.memoryMb / 4)))}M`
   ]
+  if (settings.optimizeJvm !== false) {
+    jvmArgs.push(
+      '-XX:+UseG1GC',
+      '-XX:+UnlockExperimentalVMOptions',
+      '-XX:G1NewSizePercent=20',
+      '-XX:G1ReservePercent=20',
+      '-XX:MaxGCPauseMillis=50',
+      '-XX:G1HeapRegionSize=32M',
+      '-XX:+DisableExplicitGC',
+      '-XX:+ParallelRefProcEnabled'
+    )
+  }
 
   if (json.logging?.client) {
     const logConfig = path.join(paths.assets, 'log_configs', json.logging.client.file.id)

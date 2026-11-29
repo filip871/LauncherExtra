@@ -29,7 +29,8 @@ export function defaultSettings(): Settings {
     msClientId: '',
     loader: 'vanilla',
     loaderVersion: '',
-    updateUrl: ''
+    updateUrl: '',
+    optimizeJvm: true
   }
 }
 

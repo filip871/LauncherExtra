@@ -29,6 +29,7 @@ const api: LauncherApi = {
   listInstalledMods: (versionId) => ipcRenderer.invoke('mods:list', versionId),
   toggleMod: (versionId, fileName, enabled) => ipcRenderer.invoke('mods:toggle', versionId, fileName, enabled),
   removeMod: (versionId, fileName) => ipcRenderer.invoke('mods:remove', versionId, fileName),
+  installPerformanceMods: (versionId, loader) => ipcRenderer.invoke('mods:install-performance', versionId, loader),
   cancelInstall: (versionId) => ipcRenderer.invoke('install:cancel', versionId),
   killGame: (versionId) => ipcRenderer.invoke('game:kill', versionId),
   addOfflineAccount: (name) => ipcRenderer.invoke('accounts:add-offline', name),

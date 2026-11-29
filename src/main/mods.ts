@@ -1,6 +1,12 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import type { InstalledMod, ModLoader, ModProject, ModVersion } from '../shared/types'
+import type {
+  InstalledMod,
+  ModLoader,
+  ModProject,
+  ModVersion,
+  PerformanceModsResult
+} from '../shared/types'
 import { downloadToFile, fetchJson } from './http'
 import type { LauncherPaths } from './paths'
 
@@ -156,4 +162,50 @@ export async function removeMod(paths: LauncherPaths, versionId: string, fileNam
   const dir = modsDir(paths, versionId)
   const target = path.join(dir, fileName)
   await fsp.unlink(target)
+}
+
+const PERF_MODS: Array<{ id: string; label: string }> = [
+  { id: 'sodium', label: 'Sodium' },
+  { id: 'lithium', label: 'Lithium' },
+  { id: 'ferrite-core', label: 'FerriteCore' },
+  { id: 'immediatelyfast', label: 'ImmediatelyFast' },
+  { id: 'entityculling', label: 'Entity Culling' },
+  { id: 'modernfix', label: 'ModernFix' }
+]
+
+export async function installPerformanceMods(
+  paths: LauncherPaths,
+  versionId: string,
+  loader: ModLoader,
+  log?: (line: string) => void
+): Promise<PerformanceModsResult> {
+  if (loader !== 'fabric' && loader !== 'quilt') {
+    throw new Error('Mody wydajnościowe są dostępne automatycznie dla Fabric lub Quilt.')
+  }
+
+  const result: PerformanceModsResult = { installed: [], skipped: [], errors: [] }
+  const installed = await listInstalledMods(paths, versionId)
+  const installedNames = installed.map((mod) => mod.fileName.toLowerCase())
+
+  for (const mod of PERF_MODS) {
+    try {
+      const already = installedNames.some((name) => name.includes(mod.id.replace(/-/g, '')))
+      if (already) {
+        result.skipped.push(`${mod.label} (już zainstalowany)`)
+        continue
+      }
+      log?.(`Instalowanie moda FPS: ${mod.label}…`)
+      await installModFromProject(paths, versionId, mod.id, versionId, loader)
+      result.installed.push(mod.label)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      if (/Nie znaleziono wersji moda/i.test(message)) {
+        result.skipped.push(`${mod.label} (brak wersji dla tej konfiguracji)`)
+      } else {
+        result.errors.push(`${mod.label}: ${message}`)
+      }
+    }
+  }
+
+  return result
 }

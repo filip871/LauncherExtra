@@ -14,7 +14,8 @@ async function main(): Promise<void> {
     settings: { gameRoot: ROOT, memoryMb: 4096, javaPath: '', msClientId: '',
     loader: 'vanilla',
     loaderVersion: '',
-    updateUrl: '' },
+    updateUrl: '',
+    optimizeJvm: true },
     versionId: VERSION,
     account: {
       name: 'TestPlayer',

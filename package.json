@@ -1,6 +1,6 @@
 {
   "name": "extralauncher",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "description": "ExtraLauncher - launcher Minecraft od tworcy ExtraLandia (SBM ZIEMNIUG). Serwer: mc.extralandia.pl",
   "main": "./out/main/index.js",

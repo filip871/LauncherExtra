@@ -109,6 +109,7 @@ export interface Settings {
   loader: ModLoader
   loaderVersion: string
   updateUrl: string
+  optimizeJvm: boolean
 }
 
 export interface AppState {
@@ -160,6 +161,12 @@ export interface InstalledMod {
   path: string
   size: number
   enabled: boolean
+}
+
+export interface PerformanceModsResult {
+  installed: string[]
+  skipped: string[]
+  errors: string[]
 }
 
 export type InstallPhase = 'meta' | 'client' | 'libraries' | 'assets' | 'java' | 'launch' | 'mods' | 'done'

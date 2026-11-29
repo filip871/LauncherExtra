@@ -18,7 +18,15 @@ import {
 } from './auth/microsoft'
 import { listJava } from './java'
 import { ensureModdedVersion, isModded, listLoaderVersions } from './loaders'
-import { getModVersions, installModFromProject, listInstalledMods, removeMod, searchMods, toggleMod } from './mods'
+import {
+  getModVersions,
+  installModFromProject,
+  installPerformanceMods,
+  listInstalledMods,
+  removeMod,
+  searchMods,
+  toggleMod
+} from './mods'
 import { getServerStatus } from './serverStatus'
 import {
   applySkinToInstance,
@@ -371,6 +379,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('mods:remove', async (_event, versionId: string, fileName: string) => {
     await removeMod(paths(), versionId, fileName)
+  })
+
+  ipcMain.handle('mods:install-performance', async (_event, versionId: string, loader: any) => {
+    return installPerformanceMods(paths(), String(versionId), loader, (line) =>
+      send('game:log', { versionId: String(versionId), stream: 'launcher', line })
+    )
   })
 
   ipcMain.handle('server:status', async (_event, host: string, port?: number) => {
