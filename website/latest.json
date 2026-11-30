@@ -1,5 +1,5 @@
 {
-  "version": "1.2.4",
-  "url": "ExtraLauncher-1.2.4-win64-portable.zip",
-  "notes": "Mody FPS jednym kliknięciem, optymalizacja JVM i poprawki."
+  "version": "1.3.0",
+  "url": "ExtraLauncher-1.3.0-win64-portable.zip",
+  "notes": "ExtraEngine: własny silnik Rust z proceduralnym światem i fizyką, uruchamiany z launchera."
 }

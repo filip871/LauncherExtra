@@ -1,5 +1,6 @@
 import type {
   AppState,
+  EngineInfo,
   GameExit,
   GameLogLine,
   InstalledMod,
@@ -59,6 +60,10 @@ export interface LauncherApi {
   openExternal(url: string): Promise<void>
   checkUpdates(): Promise<UpdateInfo>
   openUpdateUrl(url: string): Promise<void>
+  getEngineInfo(): Promise<EngineInfo>
+  launchEngine(): Promise<EngineInfo>
+  killEngine(): Promise<EngineInfo>
+  onEngineState(cb: (info: EngineInfo) => void): () => void
   onProgress(cb: (p: InstallProgress) => void): () => void
   onLog(cb: (l: GameLogLine) => void): () => void
   onExit(cb: (e: GameExit) => void): () => void

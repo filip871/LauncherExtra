@@ -171,7 +171,7 @@
       </a>
       <div class="nav-links">
         <a class="btn ghost" href="#features">Funkcje</a>
-        <a class="btn" id="downloadBtn" href="ExtraLauncher-1.2.4-win64-portable.zip" download>Pobierz</a>
+        <a class="btn" id="downloadBtn" href="ExtraLauncher-1.3.0-win64-portable.zip" download>Pobierz</a>
       </div>
     </nav>
 
@@ -181,11 +181,11 @@
         <h1>Graj szybciej.<br>Uruchamiaj łatwiej.</h1>
         <p class="lead">ExtraLauncher to nowoczesny launcher Minecraft dla Windows od twórcy <strong>ExtraLandia</strong> (producent kanału YouTube <strong>SBM ZIEMNIUG</strong>). Obsługuje konta offline i Microsoft, wersje od 1.21 do 26.3, automatyczny dobór Javy i osobne instancje.</p>
         <div class="actions">
-          <a class="btn" id="downloadBtn2" href="ExtraLauncher-1.2.4-setup.exe" download>
+          <a class="btn" id="downloadBtn2" href="ExtraLauncher-1.3.0-setup.exe" download>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 12 5 5 5-5"/><path d="M5 20h14"/></svg>
             Pobierz instalator
           </a>
-          <a class="btn ghost" id="downloadPortable" href="ExtraLauncher-1.2.4-win64-portable.zip" download>Portable ZIP</a>
+          <a class="btn ghost" id="downloadPortable" href="ExtraLauncher-1.3.0-win64-portable.zip" download>Portable ZIP</a>
           <a class="btn ghost" href="#features">Zobacz funkcje</a>
         </div>
         <div class="meta">
@@ -253,6 +253,11 @@
           <h3>Skiny</h3>
           <p>8 gotowych skinów ExtraLauncher, 18 oficjalnych skinów Mojang oraz własny PNG 64×64. Wybierz skin dla konta, a launcher zainstaluje CustomSkinLoader na Fabric/Quilt.</p>
         </div>
+        <div class="card">
+          <div class="icon">🦀</div>
+          <h3>ExtraEngine (Rust)</h3>
+          <p>Eksperymentalny silnik 3D w Rust z rendererem wgpu: proceduralny świat, fizyka, niszczenie i stawianie bloków. Uruchamiasz go z launchera bez Javy — na razie w trybie jednosobowym.</p>
+        </div>
       </div>
     </section>
 
@@ -262,8 +267,8 @@
         <p>Darmowy launcher Minecraft dla Windows. Wybierz instalator lub wersję portable.</p>
       </div>
       <div class="actions">
-        <a class="btn" id="downloadBtn3" href="ExtraLauncher-1.2.4-setup.exe" download>Pobierz instalator</a>
-        <a class="btn ghost" id="downloadPortable2" href="ExtraLauncher-1.2.4-win64-portable.zip" download>Portable ZIP</a>
+        <a class="btn" id="downloadBtn3" href="ExtraLauncher-1.3.0-setup.exe" download>Pobierz instalator</a>
+        <a class="btn ghost" id="downloadPortable2" href="ExtraLauncher-1.3.0-win64-portable.zip" download>Portable ZIP</a>
       </div>
     </section>
 
@@ -275,8 +280,8 @@
 
   <script>
     // Bezpośrednie pobieranie plików (pliki muszą być obok index.html na hostingu)
-    const SETUP_URL = 'ExtraLauncher-1.2.4-setup.exe';
-    const PORTABLE_URL = 'ExtraLauncher-1.2.4-win64-portable.zip';
+    const SETUP_URL = 'ExtraLauncher-1.3.0-setup.exe';
+    const PORTABLE_URL = 'ExtraLauncher-1.3.0-win64-portable.zip';
     ['downloadBtn', 'downloadBtn2', 'downloadBtn3'].forEach(id => {
       const el = document.getElementById(id);
       if (el) { el.href = SETUP_URL; el.setAttribute('download', ''); el.removeAttribute('target'); }

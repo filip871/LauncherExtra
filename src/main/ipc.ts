@@ -37,6 +37,7 @@ import {
   selectSkin
 } from './skins'
 import { checkForUpdates, openUpdateUrl } from './updater'
+import { engineInfo, killEngine, launchEngine, setEngineExitHandler } from './engine'
 
 const sessions = new Map<string, MinecraftSession>()
 const installs = new Map<string, AbortController>()
@@ -47,6 +48,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const win = getWindow()
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
   }
+
+  setEngineExitHandler(() => send('engine:state', engineInfo()))
 
   const paths = (): LauncherPaths => {
     const p = makePaths(getConfig().settings.gameRoot)
@@ -451,5 +454,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('updates:open', async (_event, url: string) => {
     await openUpdateUrl(url)
+  })
+
+  ipcMain.handle('engine:info', () => engineInfo())
+
+  ipcMain.handle('engine:launch', async () => {
+    const info = await launchEngine()
+    send('engine:state', info)
+    return info
+  })
+
+  ipcMain.handle('engine:kill', () => {
+    const info = killEngine()
+    send('engine:state', info)
+    return info
   })
 }

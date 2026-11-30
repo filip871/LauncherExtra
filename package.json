@@ -1,6 +1,6 @@
 {
   "name": "extralauncher",
-  "version": "1.2.4",
+  "version": "1.3.0",
   "private": true,
   "description": "ExtraLauncher - launcher Minecraft od tworcy ExtraLandia (SBM ZIEMNIUG). Serwer: mc.extralandia.pl",
   "main": "./out/main/index.js",
@@ -11,6 +11,7 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.json",
     "test:core": "tsx scripts/test-core.ts",
+    "build:engine": "cargo build --release --manifest-path engines/extra-engine/Cargo.toml",
     "dist": "electron-vite build && electron-builder --win"
   },
   "dependencies": {
@@ -40,6 +41,12 @@
     "files": [
       "out/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "engines/extra-engine/target/release/extra-engine.exe",
+        "to": "engine/extra-engine.exe"
+      }
     ],
     "win": {
       "target": [

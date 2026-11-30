@@ -16,6 +16,7 @@ import { SettingsModal } from './components/SettingsModal'
 import { Console } from './components/Console'
 import { ModsPanel } from './components/ModsPanel'
 import { SkinPanel } from './components/SkinPanel'
+import { EnginePanel } from './components/EnginePanel'
 import { Icon } from './components/Icon'
 
 const errorText = (err: unknown): string => {
@@ -90,7 +91,7 @@ export default function App(): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [modal, setModal] = useState<'accounts' | 'settings' | null>(null)
   const [showConsole, setShowConsole] = useState(true)
-  const [contentTab, setContentTab] = useState<'play' | 'mods' | 'skins'>('play')
+  const [contentTab, setContentTab] = useState<'play' | 'mods' | 'skins' | 'engine'>('play')
   const [loader, setLoader] = useState<ModLoader>('vanilla')
   const [loaderVersion, setLoaderVersion] = useState('')
   const [loaderVersions, setLoaderVersions] = useState<ModLoaderVersion[]>([])
@@ -372,9 +373,12 @@ export default function App(): JSX.Element {
                 <button className={`pill ${contentTab === 'play' ? 'active' : ''}`} onClick={() => setContentTab('play')}>Gra</button>
                 <button className={`pill ${contentTab === 'mods' ? 'active' : ''}`} onClick={() => setContentTab('mods')}>Modyfikacje</button>
                 <button className={`pill ${contentTab === 'skins' ? 'active' : ''}`} onClick={() => setContentTab('skins')}>Skiny</button>
+                <button className={`pill ${contentTab === 'engine' ? 'active' : ''}`} onClick={() => setContentTab('engine')}>ExtraEngine</button>
               </div>
 
-              {contentTab === 'mods' ? (
+              {contentTab === 'engine' ? (
+                <EnginePanel />
+              ) : contentTab === 'mods' ? (
                 <ModsPanel versionId={selected.id} loader={loader} />
               ) : contentTab === 'skins' ? (
                 <SkinPanel

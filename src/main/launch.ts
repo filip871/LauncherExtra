@@ -17,7 +17,7 @@ export interface LaunchAccount {
 }
 
 export const LAUNCHER_NAME = 'ExtraLauncher'
-export const LAUNCHER_VERSION = '1.2.4'
+export const LAUNCHER_VERSION = '1.3.0'
 
 export async function prepareLaunch(opts: {
   paths: LauncherPaths

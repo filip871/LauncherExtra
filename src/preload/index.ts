@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LauncherApi } from '../shared/api'
-import type { AppState, GameExit, GameLogLine, InstallProgress, MsCodeInfo } from '../shared/types'
+import type { AppState, EngineInfo, GameExit, GameLogLine, InstallProgress, MsCodeInfo } from '../shared/types'
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const listener = (_event: Electron.IpcRendererEvent, payload: T): void => callback(payload)
@@ -42,6 +42,10 @@ const api: LauncherApi = {
   openExternal: (url) => ipcRenderer.invoke('shell:external', url),
   checkUpdates: () => ipcRenderer.invoke('updates:check'),
   openUpdateUrl: (url) => ipcRenderer.invoke('updates:open', url),
+  getEngineInfo: () => ipcRenderer.invoke('engine:info'),
+  launchEngine: () => ipcRenderer.invoke('engine:launch'),
+  killEngine: () => ipcRenderer.invoke('engine:kill'),
+  onEngineState: (cb) => subscribe<EngineInfo>('engine:state', cb),
   onProgress: (cb) => subscribe<InstallProgress>('install:progress', cb),
   onLog: (cb) => subscribe<GameLogLine>('game:log', cb),
   onExit: (cb) => subscribe<GameExit>('game:exit', cb),

@@ -2,7 +2,7 @@
 
 > Od twórcy **ExtraLandia** • Producent kanału YouTube: **SBM ZIEMNIUG**  
 > IP serwera Minecraft: **mc.extralandia.pl**  
-> Wersja: **1.2.4** | Windows | Electron + React + TypeScript
+> Wersja: **1.3.0** | Windows | Electron + React + TypeScript + Rust (ExtraEngine)
 
 Własny launcher Minecraft na Windows (Electron + React + TypeScript).
 Obsługuje **konta offline (non-premium)** oraz **konta Microsoft (premium)**, a listę wersji pobiera
@@ -22,6 +22,7 @@ z oficjalnego manifestu Mojang — od **1.21 do 26.3** (i nowszych, gdy się poj
 - **Status serwera `mc.extralandia.pl`** — MOTD, liczba graczy, wersja, ping i ikona, odświeżane automatycznie; przycisk **Dołącz** uruchamia grę i wchodzi na serwer.
 - **Skiny** — 8 gotowych skinów ExtraLauncher, 18 oficjalnych skinów Mojang (Steve, Alex, Ari, Efe, Kai, Makena, Noor, Sunny, Zuri — wide/slim), własny plik PNG 64×64, podgląd postaci i wybór per konto. Na Fabric/Quilt launcher sam instaluje CustomSkinLoader i aplikuje skin przy starcie.
 - **Optymalizacja FPS** — przycisk „Mody FPS” w zakładce Modyfikacje (Fabric/Quilt) instaluje popularne mody wydajnościowe (Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix, jeśli dostępne). W Ustawieniach można włączyć optymalizację JVM (G1GC).
+- **ExtraEngine** — własny, eksperymentalny silnik 3D w Rust (wgpu) z proceduralnym światem, fizyką gracza, niszczeniem i stawianiem bloków. Uruchamiany z zakładki **ExtraEngine** jednym przyciskiem, bez Javy. Na razie tryb jednosobowy.
 - Konsola logów, pasek postępu, anulowanie pobierania, wybór RAM.
 - Portable `.exe` i instalator NSIS (electron-builder).
 
@@ -29,6 +30,7 @@ z oficjalnego manifestu Mojang — od **1.21 do 26.3** (i nowszych, gdy się poj
 
 - Windows 10/11 x64
 - Node.js 20+ (do uruchomienia ze źródeł)
+- Rust stable + cargo (tylko do zbudowania ExtraEngine; `https://rustup.rs`)
 - ~2 GB miejsca na dysku D: (gra + assety + Java)
 
 ## Uruchomienie (tryb dev)
@@ -49,16 +51,20 @@ npm run start
 albo zbuduj portable exe:
 
 ```powershell
+npm run build:engine
 npm run dist
-# wynik: dist\ExtraLauncher-1.2.4.exe
+# wynik: dist\ExtraLauncher-1.3.0.exe + dist\ExtraLauncher-1.3.0-setup.exe
 ```
+
+`npm run build:engine` buduje `engines\extra-engine\target\release\extra-engine.exe`,
+który electron-builder dołącza do instalatora jako `resources\engine\extra-engine.exe`.
 
 ## Uruchamianie na pulpicie
 
 - `Uruchom-ExtraLauncher.bat` — szybki start ze źródeł (wymaga Node.js).
 - `app\ExtraLauncher.exe` — zainstalowana kopia launchera; **skrót ExtraLauncher na pulpicie** prowadzi tutaj.
-- `dist\ExtraLauncher-1.2.4.exe` — portable exe (jeden plik, nie wymaga Node.js).
-- `dist\ExtraLauncher-1.2.4-setup.exe` — instalator NSIS.
+- `dist\ExtraLauncher-1.3.0.exe` — portable exe (jeden plik, nie wymaga Node.js).
+- `dist\ExtraLauncher-1.3.0-setup.exe` — instalator NSIS.
 
 ## Konta
 
@@ -93,6 +99,20 @@ Nie jest wysyłany nigdzie poza serwery Microsoft/Mojang.
   w folderze instancji.
 - Na Vanilli skin działa tylko w podglądzie — Minecraft pobiera skórę z konta Mojang.
 
+## ExtraEngine (własny silnik Rust)
+
+ExtraEngine to eksperymentalny klient Minecrafta pisany w Rust z rendererem **wgpu**
+(DirectX 12 / Vulkan). Nie wymaga Javy ani przeglądarki.
+
+- Zakładka **ExtraEngine** w launcherze pokazuje status i uruchamia silnik jednym przyciskiem.
+- Silnik generuje proceduralny teren z drzewami, teksturami bloków, oświetleniem i mgłą.
+- Fizyka: grawitacja, kolizje AABB, skok, sprint, skradanie.
+- Rozgrywka: niszczenie (LPM) i stawianie (PPM) bloków, wybór bloku klawiszami 1–9.
+- Sterowanie: WASD, Spacja, Shift/Ctrl, mysz, F11 (pełny ekran), Esc (kursor).
+- Budowa: `npm run build:engine` albo `cd engines\extra-engine && cargo build --release`.
+- Zakres v0.1: świat jednosobowy, bez zapisu i bez multiplayera. Protokół MC Java
+  i integracja sieciowa są w planach (`crates/protocol`).
+
 ## Aktualizacje
 
 - Launcher może automatycznie sprawdzać aktualizacje przy starcie.
@@ -101,8 +121,8 @@ Nie jest wysyłany nigdzie poza serwery Microsoft/Mojang.
 
 ```json
 {
-  "version": "1.2.4",
-  "url": "ExtraLauncher-1.2.4-win64-portable.zip",
+  "version": "1.3.0",
+  "url": "ExtraLauncher-1.3.0-win64-portable.zip",
   "notes": "Opis zmian"
 }
 ```
@@ -114,6 +134,7 @@ Nie jest wysyłany nigdzie poza serwery Microsoft/Mojang.
 ```
 D:\MinecraftLauncher\
   app\                 zainstalowany ExtraLauncher (skrót z pulpitu)
+  engines\extra-engine\  silnik Rust (ExtraEngine)
   config.json          ustawienia + konta
   data\
     versions\          client.jar + JSON wersji + natives
@@ -132,7 +153,8 @@ D:\MinecraftLauncher\
 | `npm run dev`      | tryb developerski (hot reload)        |
 | `npm run build`    | build do `out/`                       |
 | `npm run start`    | uruchomienie zbudowanej aplikacji     |
-| `npm run dist`     | portable exe w `dist/`                |
+| `npm run build:engine` | build ExtraEngine (Rust, release) |
+| `npm run dist`     | portable exe + instalator w `dist/`   |
 | `npm run typecheck`| sprawdzenie typów                     |
 | `npm run test:core`| test rdzenia (manifest, instalacja)   |
 

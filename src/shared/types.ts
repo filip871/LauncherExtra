@@ -192,6 +192,14 @@ export interface GameExit {
   code: number | null
 }
 
+export interface EngineInfo {
+  available: boolean
+  running: boolean
+  version: string
+  path: string
+  error?: string
+}
+
 export interface JavaInfo {
   path: string
   version: string
