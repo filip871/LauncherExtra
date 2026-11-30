@@ -15,11 +15,14 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
+mod modloader;
+
 use extra_physics::{block_intersects_player, raycast, MoveInput, Player};
 use extra_render::{ui_button, ui_panel, ui_solid, ui_text, Camera, Rect, Renderer, UiVertex};
-use extra_world::crafting::match_recipe;
+use extra_world::crafting::{match_recipe, Recipe};
 use extra_world::inventory::{Inventory, ItemKind, ItemStack};
 use extra_world::{Block, BlockPos, ChunkPos, World, CHUNK_SIZE_X, CHUNK_SIZE_Z};
+use modloader::ModLoader;
 
 const RENDER_DISTANCE: i32 = 6;
 const UNLOAD_DISTANCE: i32 = 9;
@@ -92,12 +95,15 @@ struct AppState {
     craft_grid: [Option<ItemKind>; 4],
     craft_cursor: Option<ItemStack>,
     debug_lines: Vec<String>,
+    mod_loader: ModLoader,
 }
 
 impl AppState {
     fn new(window: Arc<Window>) -> Result<Self> {
         let renderer = Renderer::new(window.clone())?;
         let hotbar = Block::hotbar_blocks().to_vec();
+        let mods_dir = default_mods_dir();
+        let mod_loader = ModLoader::load_from_dir(&mods_dir);
         let mut state = Self {
             window, renderer,
             world: None, player: None,
@@ -118,7 +124,12 @@ impl AppState {
             craft_grid: [None; 4],
             craft_cursor: None,
             debug_lines: Vec::new(),
+            mod_loader,
         };
+        if state.mod_loader.mod_count() > 0 {
+            state.push_debug(format!("MODS: {}", state.mod_loader.mod_count()));
+        }
+        for e in state.mod_loader.errors.clone() { state.push_debug(format!("MOD ERR: {e}")); }
         state.capture_mouse(false);
         state.update_title(0.0);
         Ok(state)
@@ -337,14 +348,15 @@ impl AppState {
             }
             Screen::Inventory => {
                 ui_solid(&mut extra_ui, Rect { x:0.0,y:0.0,w:sw,h:sh,color:[0.0,0.0,0.0,0.50] });
-                draw_inventory_ui(&mut extra_ui, sw, sh, mouse, click, &mut self.inventory, &mut self.craft_grid);
+                let mod_recipes = self.mod_loader.recipes.clone();
+                draw_inventory_ui(&mut extra_ui, sw, sh, mouse, click, &mut self.inventory, &mut self.craft_grid, &mod_recipes);
                 ui_text(&mut extra_ui, "E - ZAMKNIJ  |  KLIKNIJ SLOTY", sw*0.5-170.0, sh*0.82, 1.8, [0.9,0.9,0.9,1.0]);
             }
             Screen::Playing => {}
         }
 
         // debug overlay (left)
-        draw_debug_overlay(&mut extra_ui, sw, sh, self.fps_display, self.tps_display, &self.screen, &self.world, &self.player, &self.debug_lines, self.renderer.mesh_count());
+        draw_debug_overlay(&mut extra_ui, sw, sh, self.fps_display, self.tps_display, &self.screen, &self.world, &self.player, &self.debug_lines, self.renderer.mesh_count(), self.mod_loader.mod_count());
 
         // apply deferred actions
         if do_quit { self.window.set_visible(false); std::process::exit(0); }
@@ -446,7 +458,7 @@ fn button_clicked(ui: &mut Vec<UiVertex>, text: &str, x:f32,y:f32,w:f32,h:f32, m
     hovered && click
 }
 
-fn draw_inventory_ui(ui: &mut Vec<UiVertex>, sw:f32, sh:f32, mouse:(f32,f32), click: bool, inv: &mut Inventory, craft: &mut [Option<ItemKind>;4]) {
+fn draw_inventory_ui(ui: &mut Vec<UiVertex>, sw:f32, sh:f32, mouse:(f32,f32), click: bool, inv: &mut Inventory, craft: &mut [Option<ItemKind>;4], extra_recipes: &[Recipe]) {
     let pw = 560.0; let ph = 360.0; let px = (sw-pw)*0.5; let py = (sh-ph)*0.5;
     ui_panel(ui, px,py,pw,ph);
     ui_text(ui, "EKWIPUNEK / CRAFTING 2X2", px+20.0, py+18.0, 2.6, [1.0,1.0,1.0,1.0]);
@@ -468,7 +480,7 @@ fn draw_inventory_ui(ui: &mut Vec<UiVertex>, sw:f32, sh:f32, mouse:(f32,f32), cl
     }
     ui_text(ui, "=>", cx0 + 2.0*(cs+6.0) + 8.0, cy0+cs*0.5, 2.5, [1.0,1.0,1.0,1.0]);
     let ox = cx0 + 2.0*(cs+6.0) + 50.0; let oy = cy0 + cs*0.5 - 10.0;
-    let out = match_recipe(craft);
+    let out = match_recipe(craft, extra_recipes);
     ui_solid(ui, Rect{x:ox,y:oy,w:cs,h:cs,color:[0.2,0.18,0.1,0.95]});
     if let Some(stack) = out {
         draw_item_icon(ui, stack.kind, ox+6.0, oy+6.0, cs-12.0);
@@ -547,6 +559,10 @@ fn draw_item_icon(ui: &mut Vec<UiVertex>, kind: ItemKind, x:f32,y:f32,size:f32) 
 fn default_save_dir() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() { if let Some(p)=exe.parent() { return p.join("saves").join("default"); } }
     PathBuf::from("saves").join("default")
+}
+fn default_mods_dir() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() { if let Some(p)=exe.parent() { return p.join("mods"); } }
+    PathBuf::from("mods")
 }
 fn pick_seed() -> u32 { std::env::var("EXTRA_ENGINE_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1337) }
 
@@ -656,15 +672,16 @@ impl ApplicationHandler for App {
     }
 }
 
-fn draw_debug_overlay(ui: &mut Vec<UiVertex>, sw: f32, _sh: f32, fps: f32, tps: f32, screen: &Screen, world: &Option<World>, player: &Option<Player>, debug_lines: &[String], mesh_count: usize) {
+fn draw_debug_overlay(ui: &mut Vec<UiVertex>, sw: f32, _sh: f32, fps: f32, tps: f32, screen: &Screen, world: &Option<World>, player: &Option<Player>, debug_lines: &[String], mesh_count: usize, mod_count: usize) {
     let x = 8.0; let mut y = 8.0;
     let line_h = 18.0;
     let pad = 6.0;
-    let lines_count = 7 + debug_lines.len().min(5);
+    let lines_count = 8 + debug_lines.len().min(5);
     let panel_h = pad*2.0 + lines_count as f32 * line_h;
     ui_solid(ui, Rect { x: 4.0, y: 4.0, w: 360.0, h: panel_h, color: [0.0,0.0,0.0,0.35] });
     ui_text(ui, &format!("FPS: {:.0}", fps), x, y, 2.0, [1.0,1.0,0.3,1.0]); y += line_h;
     ui_text(ui, &format!("TPS: {:.1} / 20", tps), x, y, 2.0, [0.4,1.0,0.4,1.0]); y += line_h;
+    ui_text(ui, &format!("MODS: {}", mod_count), x, y, 1.8, [0.8,0.7,1.0,1.0]); y += line_h;
     let scr = match screen { Screen::MainMenu=>"MENU", Screen::Singleplayer=>"SINGLEPLAYER", Screen::Multiplayer=>"MULTIPLAYER", Screen::Playing=>"PLAYING", Screen::Paused=>"PAUSED", Screen::Inventory=>"INVENTORY" };
     ui_text(ui, &format!("SCREEN: {}", scr), x, y, 1.8, [0.9,0.9,0.9,1.0]); y += line_h;
     if let (Some(w), Some(p)) = (world.as_ref(), player.as_ref()) {
