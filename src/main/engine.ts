@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { EngineInfo } from '../shared/types'
 
-const ENGINE_VERSION = '0.3.0'
+const ENGINE_VERSION = '0.4.0'
 let child: ChildProcess | null = null
 let lastError = ''
 let exitHandler: (() => void) | null = null

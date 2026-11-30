@@ -67,8 +67,8 @@ export function EnginePanel(): JSX.Element {
           </h2>
           <p>
             Własny silnik 3D w Rust (wgpu) nastawiony na wysokie FPS. Ma menu główne,
-            Singleplayer/Multiplayer UI, pauzę, ekwipunek i prosty crafting 2x2,
-            zapis świata, seed, streaming chunków, dzień/noc i fizykę gracza.
+            Singleplayer/Multiplayer UI, pauzę, ekwipunek/crafting, zapis świata,
+            oraz fundament mod loadera (mods/mod.json) w stylu silnika typu Fabric.
           </p>
         </div>
         <span className={`engine-status ${running ? 'live' : info?.available ? 'ready' : 'off'}`}>
