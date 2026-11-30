@@ -66,9 +66,9 @@ export function EnginePanel(): JSX.Element {
             ExtraEngine <span>v{info?.version ?? '0.1.0'}</span>
           </h2>
           <p>
-            Własny silnik 3D pisany w Rust z rendererem wgpu. Generuje proceduralny świat,
-            obsługuje fizykę gracza, chodzenie, skakanie oraz niszczenie i stawianie bloków.
-            Działa lokalnie, bez Javy — na razie w trybie jednosobowym.
+            Własny silnik 3D pisany w Rust z rendererem wgpu. Ma zapis świata (seed),
+            streaming chunków, dzień/noc, hotbar, więcej bloków i fizykę gracza.
+            Działa lokalnie, bez Javy — nadal rozwijany w stronę pełnego Minecrafta.
           </p>
         </div>
         <span className={`engine-status ${running ? 'live' : info?.available ? 'ready' : 'off'}`}>
@@ -83,12 +83,12 @@ export function EnginePanel(): JSX.Element {
           <span>DirectX 12 / Vulkan</span>
         </div>
         <div className="engine-stat">
-          <strong>60 FPS</strong>
-          <span>V-Sync, 49 chunków</span>
+          <strong>Zapis</strong>
+          <span>świat + seed + chunki</span>
         </div>
         <div className="engine-stat">
-          <strong>7 × 7</strong>
-          <span>chunków wokół gracza</span>
+          <strong>Dzień/Noc</strong>
+          <span>cykl czasu i oświetlenie</span>
         </div>
         <div className="engine-stat">
           <strong>Rust</strong>
@@ -138,11 +138,11 @@ export function EnginePanel(): JSX.Element {
         <div className="engine-card">
           <h4>Co już działa</h4>
           <ul>
-            <li>proceduralny teren, drzewa i tekstury bloków,</li>
-            <li>fizyka: grawitacja, kolizje, skok, sprint,</li>
-            <li>niszczenie i stawianie bloków,</li>
-            <li>oświetlenie kierunkowe, mgła i niebo,</li>
-            <li>płynne 60 FPS z V-Sync.</li>
+            <li>proceduralny teren, drzewa, rudy, woda, śnieg,</li>
+            <li>zapis/odczyt świata, seed, streaming chunków,</li>
+            <li>dzień/noc, hotbar, niszczenie i stawianie bloków,</li>
+            <li>fizyka: grawitacja, kolizje, skok, sprint, skradanie,</li>
+            <li>oświetlenie kierunkowe, mgła i niebo.</li>
           </ul>
         </div>
         <div className="engine-card">

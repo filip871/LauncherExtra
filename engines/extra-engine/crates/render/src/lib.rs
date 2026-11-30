@@ -1,4 +1,4 @@
-//! Renderer: chunk meshing, camera, lighting, sky and HUD (wgpu).
+//! Renderer: chunk meshing, camera, lighting, sky, day/night and HUD (wgpu).
 
 use anyhow::Result;
 use glam::{Mat4, Vec3};
@@ -8,11 +8,15 @@ use wgpu::util::DeviceExt;
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
-use extra_world::{hash2, Block, Chunk, ChunkPos, Face, World, CHUNK_SIZE_X, CHUNK_SIZE_Y, CHUNK_SIZE_Z};
+use extra_world::{
+    hash2, Block, Chunk, ChunkPos, Face, World, CHUNK_SIZE_X, CHUNK_SIZE_Y, CHUNK_SIZE_Z,
+};
 
 const ATLAS_TILE: u32 = 16;
-const ATLAS_COLS: u32 = 4;
-const ATLAS_SIZE: u32 = ATLAS_TILE * ATLAS_COLS;
+const ATLAS_COLS: u32 = 8;
+const ATLAS_ROWS: u32 = 4;
+const ATLAS_W: u32 = ATLAS_TILE * ATLAS_COLS;
+const ATLAS_H: u32 = ATLAS_TILE * ATLAS_ROWS;
 
 #[derive(Debug, Clone)]
 pub struct Camera {
@@ -42,7 +46,7 @@ impl Camera {
         )
         .normalize();
         let view = Mat4::look_to_rh(self.position, forward, Vec3::Y);
-        let proj = Mat4::perspective_rh(self.fov_deg.to_radians(), aspect.max(0.1), 0.1, 400.0);
+        let proj = Mat4::perspective_rh(self.fov_deg.to_radians(), aspect.max(0.1), 0.1, 500.0);
         proj * view
     }
 }
@@ -52,7 +56,7 @@ impl Camera {
 struct CameraUniform {
     view_proj: [[f32; 4]; 4],
     position: [f32; 4],
-    screen: [f32; 4],
+    screen: [f32; 4], // w,h,time_of_day,sun_height
 }
 
 #[repr(C)]
@@ -67,6 +71,26 @@ impl Vertex {
     const ATTRIBS: [wgpu::VertexAttribute; 3] =
         wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
 
+    fn layout() -> wgpu::VertexBufferLayout<'static> {
+        wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Self>() as wgpu::BufferAddress,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &Self::ATTRIBS,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+struct UiVertex {
+    pos: [f32; 2],
+    uv: [f32; 2],
+    color: [f32; 4],
+}
+
+impl UiVertex {
+    const ATTRIBS: [wgpu::VertexAttribute; 3] =
+        wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4];
     fn layout() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Self>() as wgpu::BufferAddress,
@@ -92,6 +116,7 @@ pub struct Renderer {
     world_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
     crosshair_pipeline: wgpu::RenderPipeline,
+    ui_pipeline: wgpu::RenderPipeline,
     camera_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     chunk_meshes: HashMap<ChunkPos, ChunkMesh>,
@@ -148,7 +173,7 @@ impl Renderer {
         let camera_uniform = CameraUniform {
             view_proj: Mat4::IDENTITY.to_cols_array_2d(),
             position: [0.0, 0.0, 0.0, 1.0],
-            screen: [config.width as f32, config.height as f32, 0.0, 0.0],
+            screen: [config.width as f32, config.height as f32, 0.25, 1.0],
         };
         let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("camera uniform"),
@@ -160,8 +185,8 @@ impl Renderer {
         let atlas_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("block atlas"),
             size: wgpu::Extent3d {
-                width: ATLAS_SIZE,
-                height: ATLAS_SIZE,
+                width: ATLAS_W,
+                height: ATLAS_H,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -181,12 +206,12 @@ impl Renderer {
             &atlas_pixels,
             wgpu::ImageDataLayout {
                 offset: 0,
-                bytes_per_row: Some(4 * ATLAS_SIZE),
-                rows_per_image: Some(ATLAS_SIZE),
+                bytes_per_row: Some(4 * ATLAS_W),
+                rows_per_image: Some(ATLAS_H),
             },
             wgpu::Extent3d {
-                width: ATLAS_SIZE,
-                height: ATLAS_SIZE,
+                width: ATLAS_W,
+                height: ATLAS_H,
                 depth_or_array_layers: 1,
             },
         );
@@ -262,7 +287,7 @@ impl Renderer {
             bind_group_layouts: &[&bind_group_layout],
             push_constant_ranges: &[],
         });
-        let empty_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let _empty_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sky pipeline layout"),
             bind_group_layouts: &[],
             push_constant_ranges: &[],
@@ -283,7 +308,7 @@ impl Renderer {
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
-                    blend: Some(wgpu::BlendState::REPLACE),
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
@@ -291,7 +316,7 @@ impl Renderer {
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 strip_index_format: None,
                 front_face: wgpu::FrontFace::Ccw,
-                cull_mode: None,
+                cull_mode: None, // keep simple for translucent blocks
                 unclipped_depth: false,
                 polygon_mode: wgpu::PolygonMode::Fill,
                 conservative: false,
@@ -309,7 +334,7 @@ impl Renderer {
 
         let sky_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sky pipeline"),
-            layout: Some(&empty_layout),
+            layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: "sky_vs",
@@ -369,6 +394,37 @@ impl Renderer {
             multiview: None,
         });
 
+        let ui_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ui pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: "ui_vs",
+                compilation_options: Default::default(),
+                buffers: &[UiVertex::layout()],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: "ui_fs",
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: false,
+                depth_compare: wgpu::CompareFunction::Always,
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview: None,
+        });
+
         Ok(Self {
             surface,
             device,
@@ -379,6 +435,7 @@ impl Renderer {
             world_pipeline,
             sky_pipeline,
             crosshair_pipeline,
+            ui_pipeline,
             camera_buffer,
             bind_group,
             chunk_meshes: HashMap::new(),
@@ -405,6 +462,15 @@ impl Renderer {
         self.dirty.insert(pos);
     }
 
+    pub fn unmark_dirty(&mut self, pos: ChunkPos) {
+        self.dirty.remove(&pos);
+    }
+
+    pub fn remove_chunk(&mut self, pos: ChunkPos) {
+        self.chunk_meshes.remove(&pos);
+        self.dirty.remove(&pos);
+    }
+
     pub fn mark_all_dirty(&mut self) {
         self.chunk_meshes.clear();
     }
@@ -413,18 +479,26 @@ impl Renderer {
         self.chunk_meshes.len()
     }
 
-    pub fn render(&mut self, world: &World, camera: &Camera) -> Result<()> {
+    pub fn render(
+        &mut self,
+        world: &World,
+        camera: &Camera,
+        time_of_day: f32,
+        hotbar: &[Block],
+        selected: usize,
+    ) -> Result<()> {
         self.sync_meshes(world);
 
         let aspect = self.config.width as f32 / self.config.height.max(1) as f32;
+        let sun_h = (time_of_day * std::f32::consts::TAU).sin();
         let uniform = CameraUniform {
             view_proj: camera.view_proj(aspect).to_cols_array_2d(),
             position: [camera.position.x, camera.position.y, camera.position.z, 1.0],
             screen: [
                 self.config.width as f32,
                 self.config.height as f32,
-                0.0,
-                0.0,
+                time_of_day.rem_euclid(1.0),
+                sun_h,
             ],
         };
         self.queue
@@ -441,6 +515,13 @@ impl Renderer {
         let view = output
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
+
+        let ui_vertices = build_hotbar_ui(self.config.width as f32, self.config.height as f32, hotbar, selected);
+        let ui_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("ui vertices"),
+            contents: bytemuck::cast_slice(&ui_vertices),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
 
         let mut encoder = self
             .device
@@ -478,6 +559,7 @@ impl Renderer {
             });
 
             pass.set_pipeline(&self.sky_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
             pass.draw(0..3, 0..1);
 
             pass.set_pipeline(&self.world_pipeline);
@@ -491,6 +573,11 @@ impl Renderer {
             pass.set_pipeline(&self.crosshair_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.draw(0..12, 0..1);
+
+            pass.set_pipeline(&self.ui_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.set_vertex_buffer(0, ui_buffer.slice(..));
+            pass.draw(0..ui_vertices.len() as u32, 0..1);
         }
 
         self.queue.submit(Some(encoder.finish()));
@@ -537,6 +624,10 @@ impl Renderer {
         for pos in rebuilt {
             self.dirty.remove(&pos);
         }
+
+        // remove meshes for chunks no longer in world
+        let live: HashSet<ChunkPos> = world.chunks().map(|c| c.pos).collect();
+        self.chunk_meshes.retain(|p, _| live.contains(p));
     }
 }
 
@@ -581,7 +672,13 @@ fn build_chunk_mesh(world: &World, chunk: &Chunk) -> Option<MeshData> {
                 let wz = base_z + z;
                 for face in Face::ALL {
                     let (nx, ny, nz) = face.normal();
-                    if world.get_block(wx + nx, wy + ny, wz + nz).is_opaque() {
+                    let neighbor = world.get_block(wx + nx, wy + ny, wz + nz);
+                    let should_draw = if block.is_translucent() {
+                        neighbor.is_air() || (neighbor.is_translucent() && neighbor != block)
+                    } else {
+                        !neighbor.is_opaque()
+                    };
+                    if !should_draw {
                         continue;
                     }
                     push_face(&mut vertices, &mut indices, wx, wy, wz, block, face);
@@ -609,9 +706,6 @@ fn push_face(
     let (nx, ny, nz) = face.normal();
     let (fx, fy, fz) = (x as f32, y as f32, z as f32);
     let (x1, y1, z1) = (fx + 1.0, fy + 1.0, fz + 1.0);
-
-    // Corners are ordered bottom-left, bottom-right, top-right, top-left as
-    // seen from outside the block.
     let corners: [(f32, f32, f32); 4] = match face {
         Face::PosX => [(x1, fy, z1), (x1, fy, fz), (x1, y1, fz), (x1, y1, z1)],
         Face::NegX => [(fx, fy, fz), (fx, fy, z1), (fx, y1, z1), (fx, y1, fz)],
@@ -627,8 +721,8 @@ fn push_face(
     let inset = 0.0008;
     let u0 = tx as f32 / ATLAS_COLS as f32 + inset;
     let u1 = (tx + 1) as f32 / ATLAS_COLS as f32 - inset;
-    let v0 = ty as f32 / ATLAS_COLS as f32 + inset;
-    let v1 = (ty + 1) as f32 / ATLAS_COLS as f32 - inset;
+    let v0 = ty as f32 / ATLAS_ROWS as f32 + inset;
+    let v1 = (ty + 1) as f32 / ATLAS_ROWS as f32 - inset;
     let uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)];
 
     let start = vertices.len() as u32;
@@ -642,9 +736,69 @@ fn push_face(
     indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
 }
 
+fn push_ui_quad(out: &mut Vec<UiVertex>, x: f32, y: f32, w: f32, h: f32, uv: [[f32; 2]; 4], color: [f32; 4]) {
+    let verts = [
+        UiVertex { pos: [x, y + h], uv: uv[0], color },
+        UiVertex { pos: [x + w, y + h], uv: uv[1], color },
+        UiVertex { pos: [x + w, y], uv: uv[2], color },
+        UiVertex { pos: [x, y + h], uv: uv[0], color },
+        UiVertex { pos: [x + w, y], uv: uv[2], color },
+        UiVertex { pos: [x, y], uv: uv[3], color },
+    ];
+    out.extend_from_slice(&verts);
+}
+
+fn build_hotbar_ui(screen_w: f32, screen_h: f32, hotbar: &[Block], selected: usize) -> Vec<UiVertex> {
+    let mut out = Vec::new();
+    if hotbar.is_empty() { return out; }
+    let slot = 44.0f32;
+    let pad = 4.0f32;
+    let count = hotbar.len() as f32;
+    let total_w = count * slot + (count - 1.0) * pad;
+    let start_x = (screen_w - total_w) * 0.5;
+    let y = screen_h - slot - 18.0;
+
+    // background bar
+    push_ui_quad(&mut out, start_x - 8.0, y - 8.0, total_w + 16.0, slot + 16.0,
+        [[-1.0,-1.0],[-1.0,-1.0],[-1.0,-1.0],[-1.0,-1.0]],
+        [0.0, 0.0, 0.0, 0.35]);
+
+    for (i, block) in hotbar.iter().enumerate() {
+        let x = start_x + i as f32 * (slot + pad);
+        let sel = i == selected;
+        let bg = if sel { [1.0, 1.0, 1.0, 0.28] } else { [0.1, 0.1, 0.1, 0.35] };
+        push_ui_quad(&mut out, x, y, slot, slot,
+            [[-1.0,-1.0],[-1.0,-1.0],[-1.0,-1.0],[-1.0,-1.0]], bg);
+
+        let border = if sel { [1.0, 1.0, 1.0, 0.95] } else { [0.6, 0.6, 0.6, 0.45] };
+        let t = 2.0;
+        // border as 4 thin quads
+        push_ui_quad(&mut out, x, y, slot, t, [[-1.0,-1.0];4], border);
+        push_ui_quad(&mut out, x, y + slot - t, slot, t, [[-1.0,-1.0];4], border);
+        push_ui_quad(&mut out, x, y, t, slot, [[-1.0,-1.0];4], border);
+        push_ui_quad(&mut out, x + slot - t, y, t, slot, [[-1.0,-1.0];4], border);
+
+        // block icon from atlas (use top face tile)
+        let tile = block.atlas_tile(Face::PosY);
+        let tx = tile % ATLAS_COLS;
+        let ty = tile / ATLAS_COLS;
+        let inset = 0.002;
+        let u0 = tx as f32 / ATLAS_COLS as f32 + inset;
+        let u1 = (tx + 1) as f32 / ATLAS_COLS as f32 - inset;
+        let v0 = ty as f32 / ATLAS_ROWS as f32 + inset;
+        let v1 = (ty + 1) as f32 / ATLAS_ROWS as f32 - inset;
+        let icon_pad = 7.0;
+        push_ui_quad(&mut out, x + icon_pad, y + icon_pad, slot - icon_pad * 2.0, slot - icon_pad * 2.0,
+            [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
+            [1.0, 1.0, 1.0, 1.0]);
+    }
+    out
+}
+
 fn build_atlas() -> Vec<u8> {
-    let mut pixels = vec![0u8; (ATLAS_SIZE * ATLAS_SIZE * 4) as usize];
-    for tile in 0..(ATLAS_COLS * ATLAS_COLS) {
+    let mut pixels = vec![0u8; (ATLAS_W * ATLAS_H * 4) as usize];
+    let tile_count = ATLAS_COLS * ATLAS_ROWS;
+    for tile in 0..tile_count {
         let tile_x = tile % ATLAS_COLS;
         let tile_y = tile / ATLAS_COLS;
         for y in 0..ATLAS_TILE {
@@ -652,7 +806,7 @@ fn build_atlas() -> Vec<u8> {
                 let color = tile_pixel(tile, x, y);
                 let px = tile_x * ATLAS_TILE + x;
                 let py = tile_y * ATLAS_TILE + y;
-                let index = ((py * ATLAS_SIZE + px) * 4) as usize;
+                let index = ((py * ATLAS_W + px) * 4) as usize;
                 pixels[index..index + 4].copy_from_slice(&color);
             }
         }
@@ -672,85 +826,89 @@ fn shade(base: [u8; 3], delta: f32) -> [u8; 4] {
     [r, g, b, 255]
 }
 
+fn shade_a(base: [u8; 4], delta: f32) -> [u8; 4] {
+    let r = (base[0] as f32 + delta).clamp(0.0, 255.0) as u8;
+    let g = (base[1] as f32 + delta).clamp(0.0, 255.0) as u8;
+    let b = (base[2] as f32 + delta).clamp(0.0, 255.0) as u8;
+    [r, g, b, base[3]]
+}
+
 fn tile_pixel(tile: u32, x: u32, y: u32) -> [u8; 4] {
     let n = noise(tile, x, y);
     let h = hash2(x as i32, y as i32, tile.wrapping_mul(7919) ^ 0x45d9_f3b);
     match tile {
-        // Grass top
-        0 => {
-            let mut delta = n * 12.0;
-            if h % 11 == 0 {
-                delta -= 14.0;
-            }
-            shade([92, 152, 62], delta)
-        }
-        // Grass side
+        // 0 Grass top
+        0 => { let mut d = n * 12.0; if h % 11 == 0 { d -= 14.0; } shade([92,152,62], d) }
+        // 1 Grass side
         1 => {
             let grass_depth = 3 + (x.wrapping_mul(7) % 3);
-            if y < grass_depth {
-                shade([88, 146, 60], n * 10.0)
-            } else {
-                shade([120, 85, 56], n * 9.0 - if h % 13 == 0 { 12.0 } else { 0.0 })
-            }
+            if y < grass_depth { shade([88,146,60], n*10.0) }
+            else { shade([120,85,56], n*9.0 - if h%13==0 {12.0} else {0.0}) }
         }
-        // Dirt
-        2 => shade(
-            [120, 85, 56],
-            n * 10.0 - if h % 13 == 0 { 14.0 } else { 0.0 },
-        ),
-        // Stone
-        3 => shade(
-            [130, 130, 133],
-            n * 13.0 - if h % 17 == 0 { 18.0 } else { 0.0 },
-        ),
-        // Sand
-        4 => shade(
-            [222, 205, 152],
-            n * 8.0 - if h % 19 == 0 { 10.0 } else { 0.0 },
-        ),
-        // Log side
-        5 => {
-            let streak = ((x.wrapping_mul(31) + y.wrapping_mul(3)) % 7) as f32 - 3.0;
-            shade([104, 74, 44], n * 7.0 + streak * 1.6)
-        }
-        // Log top
+        // 2 Dirt
+        2 => shade([120,85,56], n*10.0 - if h%13==0 {14.0} else {0.0}),
+        // 3 Stone
+        3 => shade([130,130,133], n*13.0 - if h%17==0 {18.0} else {0.0}),
+        // 4 Sand
+        4 => shade([222,205,152], n*8.0 - if h%19==0 {10.0} else {0.0}),
+        // 5 Log side
+        5 => { let streak = ((x.wrapping_mul(31)+y.wrapping_mul(3))%7) as f32 - 3.0; shade([104,74,44], n*7.0 + streak*1.6) }
+        // 6 Log top
         6 => {
-            let dx = x as f32 - 7.5;
-            let dy = y as f32 - 7.5;
-            let dist = (dx * dx + dy * dy).sqrt();
-            let ring = (dist * 1.35) as i32 % 3;
-            let base = if ring == 0 { [128, 94, 54] } else { [158, 118, 70] };
-            shade(base, n * 5.0)
+            let dx = x as f32 - 7.5; let dy = y as f32 - 7.5;
+            let dist = (dx*dx+dy*dy).sqrt();
+            let ring = (dist*1.35) as i32 % 3;
+            let base = if ring==0 {[128,94,54]} else {[158,118,70]};
+            shade(base, n*5.0)
         }
-        // Leaves
-        7 => {
-            let mut delta = n * 16.0;
-            if h % 7 == 0 {
-                delta -= 24.0;
-            }
-            shade([56, 112, 44], delta)
-        }
-        // Planks
+        // 7 Leaves
+        7 => { let mut d = n*16.0; if h%7==0 { d -= 24.0; } shade([56,112,44], d) }
+        // 8 Planks
         8 => {
-            let seam = x == 0 || x == 7;
-            let line = y % 5 == 0;
-            let base = if seam || line { [132, 96, 56] } else { [172, 132, 82] };
-            shade(base, n * 6.0)
+            let seam = x == 0 || x == 7; let line = y % 5 == 0;
+            let base = if seam || line {[132,96,56]} else {[172,132,82]};
+            shade(base, n*6.0)
         }
-        // Cobblestone
+        // 9 Cobblestone
         9 => {
-            let patch = (x / 4 + y / 4) % 3 + (h % 3) as u32;
-            let base = match patch % 3 {
-                0 => [104, 104, 106],
-                1 => [132, 132, 134],
-                _ => [118, 118, 120],
-            };
-            shade(base, n * 9.0)
+            let patch = (x/4 + y/4) % 3 + (h%3) as u32;
+            let base = match patch % 3 { 0=>[104,104,106], 1=>[132,132,134], _=>[118,118,120] };
+            shade(base, n*9.0)
         }
-        // Bedrock
-        10 => {
-            let blocky = ((x / 4 + y / 4) % 2) as f32 * 16.0;
-            shade([62, 62, 66], n * 10.0 - blocky)
+        // 10 Bedrock
+        10 => { let blocky = ((x/4+y/4)%2) as f32 * 16.0; shade([62,62,66], n*10.0 - blocky) }
+        // 11 Water
+        11 => shade_a([55, 110, 210, 150], n*6.0),
+        // 12 Glass
+        12 => {
+            let edge = x==0 || x==15 || y==0 || y==15;
+            if edge { [200,230,255,210] } else { shade_a([190,225,245,70], n*4.0) }
+        }
+        // 13 Brick
+        13 => {
+            let row = y / 4;
+            let offset = if row % 2 == 0 { 0 } else { 4 };
+            let bx = (x + offset) % 8;
+            let mortar = y % 4 == 3 || bx == 7;
+            if mortar { shade([190,185,175], n*4.0) } else { shade([160,78,58], n*8.0) }
+        }
+        // 14 Coal ore
+        14 => {
+            let base = shade([130,130,133], n*13.0);
+            if h % 9 == 0 { shade([35,35,38], n*4.0) } else { base }
+        }
+        // 15 Iron ore
+        15 => {
+            let base = shade([130,130,133], n*13.0);
+            if h % 10 == 0 { shade([200,170,140], n*4.0) } else { base }
+        }
+        // 16 Snow top
+        16 => shade([235,242,248], n*5.0),
+        // 17 Snow side (grass side with snow)
+        17 => {
+            let snow_depth = 4 + (x.wrapping_mul(5) % 2);
+            if y < snow_depth { shade([235,242,248], n*5.0) }
+            else { shade([120,85,56], n*8.0) }
         }
         _ => [255, 0, 255, 255],
     }
