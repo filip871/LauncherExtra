@@ -66,9 +66,9 @@ export function EnginePanel(): JSX.Element {
             ExtraEngine <span>v{info?.version ?? '0.1.0'}</span>
           </h2>
           <p>
-            Własny silnik 3D pisany w Rust z rendererem wgpu. Ma zapis świata (seed),
-            streaming chunków, dzień/noc, hotbar, więcej bloków i fizykę gracza.
-            Działa lokalnie, bez Javy — nadal rozwijany w stronę pełnego Minecrafta.
+            Własny silnik 3D w Rust (wgpu) nastawiony na wysokie FPS. Ma menu główne,
+            Singleplayer/Multiplayer UI, pauzę, ekwipunek i prosty crafting 2x2,
+            zapis świata, seed, streaming chunków, dzień/noc i fizykę gracza.
           </p>
         </div>
         <span className={`engine-status ${running ? 'live' : info?.available ? 'ready' : 'off'}`}>
@@ -138,11 +138,10 @@ export function EnginePanel(): JSX.Element {
         <div className="engine-card">
           <h4>Co już działa</h4>
           <ul>
-            <li>proceduralny teren, drzewa, rudy, woda, śnieg,</li>
-            <li>zapis/odczyt świata, seed, streaming chunków,</li>
-            <li>dzień/noc, hotbar, niszczenie i stawianie bloków,</li>
-            <li>fizyka: grawitacja, kolizje, skok, sprint, skradanie,</li>
-            <li>oświetlenie kierunkowe, mgła i niebo.</li>
+            <li>menu główne, Singleplayer, ekran Multiplayer (UI), pauza,</li>
+            <li>ekwipunek, hotbar, prosty crafting 2x2,</li>
+            <li>zapis świata, seed, streaming chunków, dzień/noc,</li>
+            <li>teren, drzewa, rudy, woda, śnieg, fizyka i bloki.</li>
           </ul>
         </div>
         <div className="engine-card">
