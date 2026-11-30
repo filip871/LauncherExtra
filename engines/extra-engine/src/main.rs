@@ -23,6 +23,7 @@ use extra_world::crafting::{match_recipe, Recipe};
 use extra_world::inventory::{Inventory, ItemKind, ItemStack};
 use extra_world::{Block, BlockPos, ChunkPos, World, CHUNK_SIZE_X, CHUNK_SIZE_Z};
 use modloader::ModLoader;
+use std::sync::mpsc;
 
 const RENDER_DISTANCE: i32 = 6;
 const UNLOAD_DISTANCE: i32 = 9;
@@ -96,6 +97,8 @@ struct AppState {
     craft_cursor: Option<ItemStack>,
     debug_lines: Vec<String>,
     mod_loader: ModLoader,
+    mp_rx: Option<mpsc::Receiver<String>>,
+    mp_connecting: bool,
 }
 
 impl AppState {
@@ -125,6 +128,8 @@ impl AppState {
             craft_cursor: None,
             debug_lines: Vec::new(),
             mod_loader,
+            mp_rx: None,
+            mp_connecting: false,
         };
         if state.mod_loader.mod_count() > 0 {
             state.push_debug(format!("MODS: {}", state.mod_loader.mod_count()));
@@ -198,6 +203,15 @@ impl AppState {
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame).as_secs_f32().min(0.1);
         self.last_frame = now;
+
+        if let Some(rx) = &self.mp_rx {
+            if let Ok(msg) = rx.try_recv() {
+                self.mp_status = msg.clone();
+                self.push_debug(msg);
+                self.mp_connecting = false;
+                self.mp_rx = None;
+            }
+        }
 
         self.fps_time += dt;
         self.fps_frames += 1;
@@ -329,10 +343,29 @@ impl AppState {
                 ui_solid(&mut extra_ui, Rect { x:sw*0.5-280.0, y:sh*0.18+120.0, w:560.0, h:40.0, color:[0.05,0.05,0.05,0.9] });
                 ui_text(&mut extra_ui, &self.mp_address.to_uppercase(), sw*0.5-270.0, sh*0.18+132.0, 2.0, [1.0,1.0,1.0,1.0]);
                 ui_text(&mut extra_ui, &self.mp_status.to_uppercase(), sw*0.5-280.0, sh*0.18+180.0, 1.6, [1.0,0.85,0.4,1.0]);
-                ui_text(&mut extra_ui, "PRAWDZIWY PROTOKOL MC JAVA - KOLEJNY ETAP", sw*0.5-260.0, sh*0.18+210.0, 1.6, [0.75,0.75,0.75,1.0]);
+                ui_text(&mut extra_ui, "PROTOKOL 1.20.4: HANDSHAKE/LOGIN/CONFIG - W TRAKCIE", sw*0.5-300.0, sh*0.18+210.0, 1.6, [0.75,0.75,0.75,1.0]);
                 let bw=220.0; let bh=42.0;
-                if button_clicked(&mut extra_ui, "POLACZ", sw*0.5-bw-10.0, sh*0.18+270.0, bw,bh, mouse, click) {
-                    self.mp_status = "Protokol MC Java jeszcze niezaimplementowany - UI gotowe".to_string();
+                if button_clicked(&mut extra_ui, "POLACZ", sw*0.5-bw-10.0, sh*0.18+270.0, bw,bh, mouse, click) && !self.mp_connecting {
+                    let addr = self.mp_address.clone();
+                    let (tx, rx) = mpsc::channel::<String>();
+                    self.mp_rx = Some(rx);
+                    self.mp_connecting = true;
+                    self.mp_status = format!("Laczenie z {addr} ...");
+                    std::thread::spawn(move || {
+                        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
+                        let msg = match rt {
+                            Ok(rt) => rt.block_on(async move {
+                                let (host, port) = parse_host_port(&addr, 25565);
+                                let ver = extra_protocol::ProtocolVersion::v1_20_4();
+                                match extra_protocol::connect_offline(&host, port, "ExtraPlayer", &ver).await {
+                                    Ok((_conn, login)) => format!("OK: Zalogowano jako {} ({})", login.username, login.uuid),
+                                    Err(e) => format!("BLAD: {e:#}"),
+                                }
+                            }),
+                            Err(e) => format!("BLAD runtime: {e}"),
+                        };
+                        let _ = tx.send(msg);
+                    });
                 }
                 if button_clicked(&mut extra_ui, "WROC", sw*0.5+10.0, sh*0.18+270.0, bw,bh, mouse, click) { next_screen = Some(Screen::MainMenu); }
             }
@@ -699,4 +732,14 @@ fn draw_debug_overlay(ui: &mut Vec<UiVertex>, sw: f32, _sh: f32, fps: f32, tps: 
     for msg in debug_lines.iter().rev().take(5).rev() {
         ui_text(ui, msg, x, y, 1.5, [1.0,0.45,0.45,1.0]); y += line_h;
     }
+}
+
+fn parse_host_port(addr: &str, default_port: u16) -> (String, u16) {
+    let addr = addr.trim();
+    if let Some((h, p)) = addr.rsplit_once(':') {
+        if let Ok(port) = p.parse::<u16>() {
+            return (h.trim_matches(|c| c == '[' || c == ']').to_string(), port);
+        }
+    }
+    (addr.to_string(), default_port)
 }
