@@ -3,6 +3,9 @@
 //! Deterministic world layer: seeded terrain generation, chunk streaming,
 //! and simple save/load (per-chunk files) for ExtraEngine.
 
+pub mod crafting;
+pub mod inventory;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;

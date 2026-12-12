@@ -82,7 +82,7 @@ impl Vertex {
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-struct UiVertex {
+pub struct UiVertex {
     pos: [f32; 2],
     uv: [f32; 2],
     color: [f32; 4],
@@ -486,6 +486,7 @@ impl Renderer {
         time_of_day: f32,
         hotbar: &[Block],
         selected: usize,
+        extra_ui: &[UiVertex],
     ) -> Result<()> {
         self.sync_meshes(world);
 
@@ -516,7 +517,8 @@ impl Renderer {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
 
-        let ui_vertices = build_hotbar_ui(self.config.width as f32, self.config.height as f32, hotbar, selected);
+        let mut ui_vertices = build_hotbar_ui(self.config.width as f32, self.config.height as f32, hotbar, selected);
+        ui_vertices.extend_from_slice(extra_ui);
         let ui_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("ui vertices"),
             contents: bytemuck::cast_slice(&ui_vertices),
@@ -912,4 +914,111 @@ fn tile_pixel(tile: u32, x: u32, y: u32) -> [u8; 4] {
         }
         _ => [255, 0, 255, 255],
     }
+}
+
+// ---- Simple UI helpers / bitmap font ----
+
+#[derive(Clone, Copy)]
+pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32, pub color: [f32;4] }
+
+pub fn ui_solid(out: &mut Vec<UiVertex>, r: Rect) {
+    push_ui_quad(out, r.x, r.y, r.w, r.h, [[-1.0,-1.0];4], r.color);
+}
+
+fn glyph_5x7(ch: char) -> [u8; 7] {
+    match ch {
+        'A' => [0b01110,0b10001,0b10001,0b11111,0b10001,0b10001,0b10001],
+        'B' => [0b11110,0b10001,0b11110,0b10001,0b10001,0b10001,0b11110],
+        'C' => [0b01110,0b10001,0b10000,0b10000,0b10000,0b10001,0b01110],
+        'D' => [0b11110,0b10001,0b10001,0b10001,0b10001,0b10001,0b11110],
+        'E' => [0b11111,0b10000,0b11110,0b10000,0b10000,0b10000,0b11111],
+        'F' => [0b11111,0b10000,0b11110,0b10000,0b10000,0b10000,0b10000],
+        'G' => [0b01110,0b10001,0b10000,0b10111,0b10001,0b10001,0b01110],
+        'H' => [0b10001,0b10001,0b11111,0b10001,0b10001,0b10001,0b10001],
+        'I' => [0b01110,0b00100,0b00100,0b00100,0b00100,0b00100,0b01110],
+        'J' => [0b00111,0b00010,0b00010,0b00010,0b00010,0b10010,0b01100],
+        'K' => [0b10001,0b10010,0b11100,0b10010,0b10001,0b10001,0b10001],
+        'L' => [0b10000,0b10000,0b10000,0b10000,0b10000,0b10000,0b11111],
+        'M' => [0b10001,0b11011,0b10101,0b10101,0b10001,0b10001,0b10001],
+        'N' => [0b10001,0b11001,0b10101,0b10011,0b10001,0b10001,0b10001],
+        'O' => [0b01110,0b10001,0b10001,0b10001,0b10001,0b10001,0b01110],
+        'P' => [0b11110,0b10001,0b10001,0b11110,0b10000,0b10000,0b10000],
+        'Q' => [0b01110,0b10001,0b10001,0b10001,0b10101,0b10010,0b01101],
+        'R' => [0b11110,0b10001,0b10001,0b11110,0b10100,0b10010,0b10001],
+        'S' => [0b01111,0b10000,0b10000,0b01110,0b00001,0b00001,0b11110],
+        'T' => [0b11111,0b00100,0b00100,0b00100,0b00100,0b00100,0b00100],
+        'U' => [0b10001,0b10001,0b10001,0b10001,0b10001,0b10001,0b01110],
+        'V' => [0b10001,0b10001,0b10001,0b10001,0b10001,0b01010,0b00100],
+        'W' => [0b10001,0b10001,0b10001,0b10101,0b10101,0b10101,0b01010],
+        'X' => [0b10001,0b10001,0b01010,0b00100,0b01010,0b10001,0b10001],
+        'Y' => [0b10001,0b10001,0b01010,0b00100,0b00100,0b00100,0b00100],
+        'Z' => [0b11111,0b00001,0b00010,0b00100,0b01000,0b10000,0b11111],
+        '0' => [0b01110,0b10001,0b10011,0b10101,0b11001,0b10001,0b01110],
+        '1' => [0b00100,0b01100,0b00100,0b00100,0b00100,0b00100,0b01110],
+        '2' => [0b01110,0b10001,0b00001,0b00010,0b00100,0b01000,0b11111],
+        '3' => [0b11110,0b00001,0b00001,0b01110,0b00001,0b00001,0b11110],
+        '4' => [0b00010,0b00110,0b01010,0b10010,0b11111,0b00010,0b00010],
+        '5' => [0b11111,0b10000,0b11110,0b00001,0b00001,0b10001,0b01110],
+        '6' => [0b01110,0b10000,0b11110,0b10001,0b10001,0b10001,0b01110],
+        '7' => [0b11111,0b00001,0b00010,0b00100,0b01000,0b01000,0b01000],
+        '8' => [0b01110,0b10001,0b10001,0b01110,0b10001,0b10001,0b01110],
+        '9' => [0b01110,0b10001,0b10001,0b01111,0b00001,0b00001,0b01110],
+        ':' => [0b00000,0b00100,0b00000,0b00000,0b00000,0b00100,0b00000],
+        '.' => [0b00000,0b00000,0b00000,0b00000,0b00000,0b00110,0b00110],
+        '-' => [0b00000,0b00000,0b00000,0b11111,0b00000,0b00000,0b00000],
+        '+' => [0b00000,0b00100,0b00100,0b11111,0b00100,0b00100,0b00000],
+        '/' => [0b00001,0b00010,0b00100,0b01000,0b10000,0b00000,0b00000],
+        '>' => [0b10000,0b01000,0b00100,0b00010,0b00100,0b01000,0b10000],
+        '<' => [0b00001,0b00010,0b00100,0b01000,0b00100,0b00010,0b00001],
+        ' ' => [0,0,0,0,0,0,0],
+        _ => [0b11111,0b10001,0b00010,0b00100,0b00100,0b00000,0b00100],
+    }
+}
+
+pub fn ui_text(out: &mut Vec<UiVertex>, text: &str, x: f32, y: f32, scale: f32, color: [f32;4]) {
+    let mut cx = x;
+    for ch in text.chars() {
+        let uc = ch.to_ascii_uppercase();
+        let g = glyph_5x7(uc);
+        for (row, bits) in g.iter().enumerate() {
+            for col in 0..5 {
+                if (bits >> (4 - col)) & 1 == 1 {
+                    ui_solid(out, Rect { x: cx + col as f32 * scale, y: y + row as f32 * scale, w: scale, h: scale, color });
+                }
+            }
+        }
+        cx += 6.0 * scale;
+    }
+}
+
+pub fn ui_button(out: &mut Vec<UiVertex>, text: &str, x: f32, y: f32, w: f32, h: f32, hovered: bool) -> Rect {
+    let bg = if hovered { [0.35,0.35,0.35,0.92] } else { [0.18,0.18,0.18,0.88] };
+    let border = if hovered { [1.0,1.0,1.0,0.95] } else { [0.7,0.7,0.7,0.8] };
+    ui_solid(out, Rect { x, y, w, h, color: bg });
+    ui_solid(out, Rect { x, y, w, h, color: [0.0,0.0,0.0,0.0] }); // no-op keep
+    let t=2.0;
+    ui_solid(out, Rect{x,y,w,h:t,color:border});
+    ui_solid(out, Rect{x,y:y+h-t,w,h:t,color:border});
+    ui_solid(out, Rect{x,y,w:t,h,color:border});
+    ui_solid(out, Rect{x:x+w-t,y,w:t,h,color:border});
+    let scale = (h * 0.35 / 7.0).clamp(1.0, 3.0);
+    let text_w = text.chars().count() as f32 * 6.0 * scale;
+    ui_text(out, text, x + (w - text_w)*0.5, y + (h - 7.0*scale)*0.5, scale, [1.0,1.0,1.0,1.0]);
+    Rect { x, y, w, h, color: bg }
+}
+
+pub fn ui_panel(out: &mut Vec<UiVertex>, x: f32, y: f32, w: f32, h: f32) {
+    ui_solid(out, Rect { x, y, w, h, color: [0.0,0.0,0.0,0.62] });
+    let border = [0.75,0.75,0.75,0.9];
+    let t=2.0;
+    ui_solid(out, Rect{x,y,w,h:t,color:border});
+    ui_solid(out, Rect{x,y:y+h-t,w,h:t,color:border});
+    ui_solid(out, Rect{x,y,w:t,h,color:border});
+    ui_solid(out, Rect{x:x+w-t,y,w:t,h,color:border});
+}
+
+pub fn build_ui_vertices(screen_w: f32, screen_h: f32, hotbar: &[Block], selected: usize, extra: impl FnOnce(&mut Vec<UiVertex>, f32, f32)) -> Vec<UiVertex> {
+    let mut out = build_hotbar_ui(screen_w, screen_h, hotbar, selected);
+    extra(&mut out, screen_w, screen_h);
+    out
 }
